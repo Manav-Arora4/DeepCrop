@@ -11,6 +11,7 @@ import ModelStatusBadge from '../components/badges/ModelStatusBadge'
 import PageHeader from '../components/PageHeader'
 import AdviceText from '../components/AdviceText'
 import { CROP_ID, PLANT_ID } from '../components/Layout'
+import { useFeedSource } from '../components/FeedMode'
 
 const URGENCY: Record<string, string> = {
   low: 'bg-leaf-mint text-leaf-deep',
@@ -31,11 +32,12 @@ function Step({ title, children, empty }: { title: string; children?: React.Reac
 
 export default function RecommendationsPage() {
   const qc = useQueryClient()
+  const source = useFeedSource()
   const [advice, setAdvice] = useState<Recommendation | null>(null)
 
   const { data: reading } = useQuery({
-    queryKey: ['sensor-latest', PLANT_ID, CROP_ID],
-    queryFn: () => getLatestSensorReading(PLANT_ID, CROP_ID),
+    queryKey: ['sensor-latest', PLANT_ID, CROP_ID, source],
+    queryFn: () => getLatestSensorReading(PLANT_ID, CROP_ID, source),
     retry: false,
   })
   const { data: cvHistory } = useQuery({ queryKey: ['cv-history', PLANT_ID], queryFn: () => getPlantCVHistory(PLANT_ID), retry: false })

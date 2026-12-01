@@ -3,6 +3,7 @@ import { Outlet, NavLink } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { apiClient } from '../api/client'
+import { FeedProvider, FeedToggle } from './FeedMode'
 
 const navItems = [
   { to: '/dashboard', label: 'Overview' },
@@ -48,10 +49,14 @@ function ApiStatus() {
 
 export default function Layout() {
   return (
+    <FeedProvider>
     <div className="min-h-screen bg-canvas">
       <header className="sticky top-0 z-20 bg-canvas/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4 sm:px-6 lg:px-8">
-          <Wordmark />
+          <div className="flex items-center gap-4">
+            <Wordmark />
+            <FeedToggle />
+          </div>
 
           <nav aria-label="Main" className="order-3 w-full overflow-x-auto [mask-image:linear-gradient(to_right,black_92%,transparent)] sm:[mask-image:none] md:order-none md:w-auto">
             <ul className="flex w-max gap-1 rounded-full bg-shell p-1">
@@ -86,5 +91,6 @@ export default function Layout() {
         <Outlet />
       </main>
     </div>
+    </FeedProvider>
   )
 }

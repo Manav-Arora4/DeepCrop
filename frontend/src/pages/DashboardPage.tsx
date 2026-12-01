@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowRight, Info, ScanLine } from 'lucide-react'
 import clsx from 'clsx'
 import { getLatestSensorReading, getSensorHistory, simulateSensors } from '../api/sensors'
+import { useFeedSource } from '../components/FeedMode'
 import { getCropDetail } from '../api/crops'
 import { getPlantCVHistory } from '../api/cv'
 import { getRiskHistory, predictDiseaseRisk } from '../api/recommendations'
@@ -103,6 +104,7 @@ function ConditionsCard({
   bands?: Record<string, Band>
   isLoading: boolean
 }) {
+  const isSim = useFeedSource() === 'simulated'
   const qc = useQueryClient()
   const [scenario, setScenario] = useState<Scenario>('optimal')
   const sim = useMutation({
@@ -155,32 +157,36 @@ function ConditionsCard({
         })}
       </div>
 
-      <div className="flex flex-col gap-2">
-        <label htmlFor="scenario" className="text-xs font-medium text-muted">
-          Simulated scenario
-        </label>
-        <div className="flex gap-2">
-          <select
-            id="scenario"
-            value={scenario}
-            onChange={(e) => setScenario(e.target.value as Scenario)}
-            className="min-w-0 flex-1 rounded-tile border-0 bg-tile px-3 py-2.5 text-sm font-medium text-ink"
-          >
-            {SCENARIOS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-          <button type="button" className="btn-primary shrink-0" onClick={() => sim.mutate()} disabled={sim.isPending}>
-            {sim.isPending ? 'Simulating…' : 'Simulate reading'}
-          </button>
+      {isSim ? (
+        <div className="flex flex-col gap-2">
+          <label htmlFor="scenario" className="text-xs font-medium text-muted">
+            Simulated scenario
+          </label>
+          <div className="flex gap-2">
+            <select
+              id="scenario"
+              value={scenario}
+              onChange={(e) => setScenario(e.target.value as Scenario)}
+              className="min-w-0 flex-1 rounded-tile border-0 bg-tile px-3 py-2.5 text-sm font-medium text-ink"
+            >
+              {SCENARIOS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+            <button type="button" className="btn-primary shrink-0" onClick={() => sim.mutate()} disabled={sim.isPending}>
+              {sim.isPending ? 'Simulating…' : 'Simulate reading'}
+            </button>
+          </div>
+          {sim.isError && <p className="text-xs text-alert">Couldn't reach the backend. Check that it's running on port 8000.</p>}
+          <p className="text-xs text-muted">Simulated feed: none of this comes from the ESP32 or appears in the live feed.</p>
         </div>
-        {sim.isError && <p className="text-xs text-alert">Couldn't reach the backend. Check that it's running on port 8000.</p>}
+      ) : (
         <p className="text-xs text-muted">
-          Live readings arrive automatically from the ESP32. Simulated ones stay tagged as simulated.
+          Live readings from the ESP32, one a minute. Switch on the simulated feed at the top left for test scenarios.
         </p>
-      </div>
+      )}
     </section>
   )
 }
@@ -379,13 +385,16 @@ function RiskCard({ reading, cv, risk }: { reading?: SensorReading; cv?: CVPredi
 /* ---------- Banner ---------- */
 
 function StateBanner({ reading }: { reading?: SensorReading }) {
+  const isSim = useFeedSource() === 'simulated'
   const off = METRICS.filter((m) => {
     const t = reading?.threshold_status?.[m.key]
     return t && (t.status === 'LOW' || t.status === 'HIGH')
   })
   const tone = !reading ? 'idle' : off.length ? 'warn' : 'ok'
   const text = !reading
-    ? 'No readings yet. Simulate one, or power the ESP32 field unit to start streaming.'
+    ? isSim
+      ? 'No simulated readings yet. Pick a scenario and press Simulate reading.'
+      : 'No live readings yet. Power the ESP32 field unit to start streaming.'
     : off.length
       ? `${off.length} of 4 readings outside tomato's optimal range: ${off.map((m) => m.label.toLowerCase()).join(', ')}.`
       : 'All four readings are inside tomato’s optimal ranges.'
@@ -408,9 +417,10 @@ function StateBanner({ reading }: { reading?: SensorReading }) {
 /* ---------- Page ---------- */
 
 export default function DashboardPage() {
+  const source = useFeedSource()
   const { data: reading, isLoading } = useQuery({
-    queryKey: ['sensor-latest', PLANT_ID, CROP_ID],
-    queryFn: () => getLatestSensorReading(PLANT_ID, CROP_ID),
+    queryKey: ['sensor-latest', PLANT_ID, CROP_ID, source],
+    queryFn: () => getLatestSensorReading(PLANT_ID, CROP_ID, source),
     retry: false,
     refetchInterval: 20_000,
   })
@@ -425,8 +435,8 @@ export default function DashboardPage() {
     retry: false,
   })
   const { data: history } = useQuery({
-    queryKey: ['sensor-history', PLANT_ID, CROP_ID, '1d'],
-    queryFn: () => getSensorHistory(PLANT_ID, CROP_ID, '1d'),
+    queryKey: ['sensor-history', PLANT_ID, CROP_ID, '1d', source],
+    queryFn: () => getSensorHistory(PLANT_ID, CROP_ID, '1d', source),
     retry: false,
     refetchInterval: 20_000,
   })

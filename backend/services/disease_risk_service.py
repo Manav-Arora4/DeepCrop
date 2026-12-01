@@ -62,6 +62,10 @@ class DiseaseRiskService:
         q = select(SensorReading).where(SensorReading.plant_id == plant_id)
         if upto_id:
             q = q.where(SensorReading.id <= upto_id)
+            # Stay within the anchor reading's source so live and simulated data never mix
+            anchor = await self.db.get(SensorReading, upto_id)
+            if anchor is not None:
+                q = q.where(SensorReading.data_source == anchor.data_source)
         res = await self.db.execute(q.order_by(SensorReading.timestamp.desc()).limit(3))
         return list(reversed(res.scalars().all()))
 
