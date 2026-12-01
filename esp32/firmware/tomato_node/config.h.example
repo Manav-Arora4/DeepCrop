@@ -25,14 +25,18 @@
 #define MOISTURE_WET_MV 1200.0
 
 // pH probe voltage (mV) at pH 7.0 and pH 4.0. No buffer calibration is done in this
-// project, so these stay as placeholders. The reported pH is then UNCALIBRATED and only
+// project, so these are Elecrow's nominal values: the board biases the probe at ~1.8 V
+// (1766 mV at pH 7 per Elecrow's sample code) and the probe moves ~59 mV per pH unit,
+// with higher mV = more acidic. The reported pH is then UNCALIBRATED and only
 // meaningful as a relative comparison between readings. Never present it as absolute
 // soil pH. Log the raw mV printed on Serial alongside each observation.
-#define PH7_MV 1650.0
-#define PH4_MV 2160.0
+#define PH7_MV 1766.0
+#define PH4_MV 1943.0
 
-// Voltage divider between pH AO and the ESP32 pin: (R_top + R_bottom) / R_bottom.
-// 1.0 = no divider (sensor powered from 3.3V). 10k top / 20k bottom = 1.5.
+// Voltage divider between pH SIG and the ESP32 pin: (R_top + R_bottom) / R_bottom.
+// Keep 1.0. The Crowtail board runs its op-amp from an on-board 3.3 V regulator, so SIG
+// can never exceed 3.3 V even with VCC = 5 V, and SIG has a 51k series resistor that
+// would distort any external divider. See esp32/docs/parts/README.md.
 #define PH_DIVIDER_RATIO 1.0
 
 #endif

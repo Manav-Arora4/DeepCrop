@@ -148,7 +148,7 @@ def start_backend(pids):
     if not VENV_PY.exists():
         fail("No .venv found. Create it and install backend/requirements.txt first.")
     spawn("backend",
-          [str(VENV_PY), "-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", "8000"],
+          [str(VENV_PY), "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"],
           BACKEND_URL, 180, pids)
 
 
