@@ -30,9 +30,12 @@ class Settings(BaseSettings):
         return v
 
     # LLM Settings
-    LLM_PROVIDER: str = "ollama"  # "ollama" | "deepseek"
+    LLM_PROVIDER: str = "ollama"  # "ollama" (local) | "groq" (cloud, falls back to Ollama) | "deepseek"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "mistral"
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
+    LLM_FALLBACK_TO_OLLAMA: bool = True  # if Groq fails (no key, offline, rate limit), use local Ollama
     DEEPSEEK_API_KEY: str = ""
     DEEPSEEK_MODEL: str = "deepseek-chat"
 

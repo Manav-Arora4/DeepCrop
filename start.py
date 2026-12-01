@@ -122,7 +122,10 @@ def start_ollama():
     if not any(n == model or n.startswith(model + ":") for n in names):
         say(f"WARNING: model '{model}' isn't pulled. Run: ollama pull {model}")
     say(f"Ollama is running ({model}).")
-    warm_up_model(model)
+    if read_env("LLM_PROVIDER", "ollama") == "groq":
+        say("LLM_PROVIDER=groq: Ollama stays as the offline fallback; the model loads only if it's needed.")
+    else:
+        warm_up_model(model)
 
 
 def warm_up_model(model):

@@ -12,6 +12,11 @@ sensor scorer (the dataset has no photos). Reported for both tasks:
 
 Run:  python -m ml.rag_risk.evaluate            (takes ~1 h on an RTX 4060 with qwen2.5:7b)
       python -m ml.rag_risk.evaluate --limit 40  (quick check)
+      python -m ml.rag_risk.evaluate --provider groq --model openai/gpt-oss-120b   (needs GROQ_API_KEY)
+
+Results for the default local model keep their original file names (rag_risk_scores.jsonl,
+rag_risk_v1.md, model_card_v1.json). Any other model gets its own cache, report and model card,
+suffixed with the model name, so runs never overwrite each other.
 """
 
 import argparse
@@ -29,26 +34,39 @@ from ml.rag_risk.scorer import READING_KEYS, score
 from ml.sensor_risk.features import FEATURES, build_features, detection_set, load_observations, risk_set
 from ml.sensor_risk.train import candidates, grouped_oof, metrics, plant_bootstrap
 
+DEFAULT_MODEL = "qwen2.5:7b"
 CACHE = Path("data/processed/tomato/rag_risk_scores.jsonl")
 REPORT = Path("docs/results/rag_risk_v1.md")
+CARD = Path("crops/tomato/models/rag_risk/model_card_v1.json")
 
 
-async def score_all(df: pd.DataFrame, model: str, limit: int | None) -> dict:
+def outputs_for(model: str):
+    """(cache, report, model card) paths; the default model keeps the original names."""
+    if model == DEFAULT_MODEL:
+        return CACHE, REPORT, CARD
+    slug = "".join(c if c.isalnum() else "_" for c in model).strip("_")
+    return (CACHE.with_name(f"rag_risk_scores_{slug}.jsonl"), REPORT.with_name(f"rag_risk_v1_{slug}.md"),
+            CARD.with_name(f"model_card_v1_{slug}.json"))
+
+
+async def score_all(df: pd.DataFrame, model: str, limit: int | None, provider: str = "ollama", api_key: str = "",
+                    cache: Path = CACHE) -> dict:
     done = {}
-    if CACHE.exists():
-        for line in CACHE.read_text(encoding="utf-8").splitlines():
+    if cache.exists():
+        for line in cache.read_text(encoding="utf-8").splitlines():
             r = json.loads(line)
             done[r["observation_id"]] = r
     todo = [row for _, row in df.iterrows() if row["observation_id"] not in done]
     if limit:
         todo = todo[: max(0, limit - len(done))]
-    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    cache.parent.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     async with httpx.AsyncClient() as client:
-        with CACHE.open("a", encoding="utf-8") as f:
+        with cache.open("a", encoding="utf-8") as f:
             for i, row in enumerate(todo, 1):
                 readings = {k: row[k] for k in READING_KEYS}
-                r = await score(readings, row["growth_stage"], model=model, client=client)
+                # No fallback here: an evaluation must measure the model it names
+                r = await score(readings, row["growth_stage"], model=model, client=client, provider=provider, api_key=api_key)
                 rec = {"observation_id": row["observation_id"], "score": r.score, "grounded": r.grounded,
                        "attempts": r.attempts, "failures": r.failures, "likely_diseases": r.likely_diseases}
                 f.write(json.dumps(rec) + "\n")
@@ -73,11 +91,11 @@ def compare(name, data, y, rag_scores, sensor_oof):
     return out
 
 
-def write_report(summary):
+def write_report(summary, report: Path = REPORT):
     lines = [
         "# RAG + LLM scorer: results (rag_risk_v1.0)",
         "",
-        f"Model: `{summary['llm']}` via Ollama, temperature 0. Knowledge base: {summary['chunks']} sections from "
+        f"Model: `{summary['llm']}` via {summary.get('provider_label', 'Ollama')}, temperature 0. Knowledge base: {summary['chunks']} sections from "
         "15 tomato documents, each citing extension-service or FAO sources (`crops/tomato/knowledge/`).",
         "",
         f"Data: {summary['source']}, {summary['rows']} observations of {summary['plants']} plants. The scorer is not trained on it; "
@@ -112,23 +130,33 @@ def write_report(summary):
         "this data, so the comparison is fair but not optimised.",
         "- Plant-level intervals are wide with 30 plants; an interval that includes 0.5 means no reliable signal.",
     ]
-    REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    report.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default="qwen2.5:7b")
+    ap.add_argument("--provider", choices=["ollama", "groq"], default="ollama")
+    ap.add_argument("--model", default=None, help="default: qwen2.5:7b for ollama, GROQ_MODEL for groq")
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--source", default="external dataset supplied for this project; not collected with this project's sensor node")
     args = ap.parse_args()
+    from backend.core.config import get_settings
+    settings = get_settings()
+    if args.model is None:
+        args.model = settings.GROQ_MODEL if args.provider == "groq" else DEFAULT_MODEL
+    api_key = settings.GROQ_API_KEY if args.provider == "groq" else ""
+    if args.provider == "groq" and not api_key:
+        raise SystemExit("Set GROQ_API_KEY in .env first (free key: https://console.groq.com/keys).")
+    cache, report, card = outputs_for(args.model)
 
     from backend.services.rag_service import get_rag_service
     chunks = asyncio.run(get_rag_service().ingest_crop_knowledge("tomato", Path("crops/tomato/knowledge")))
 
     df = build_features(load_observations())
-    scored = asyncio.run(score_all(df[df["disease_status"].isin(["healthy", "diseased"])], args.model, args.limit))
+    scored = asyncio.run(score_all(df[df["disease_status"].isin(["healthy", "diseased"])], args.model, args.limit,
+                                   args.provider, api_key, cache))
     if args.limit:
-        print(f"[rag_risk] Quick run: {len(scored)} observations cached in {CACHE}; rerun without --limit for the full evaluation.")
+        print(f"[rag_risk] Quick run: {len(scored)} observations cached in {cache}; rerun without --limit for the full evaluation.")
         return
 
     tasks = {}
@@ -140,7 +168,9 @@ def main():
     recs = list(scored.values())
     fails = pd.Series([f.split(" ")[0:3] and " ".join(f.split(" ")[:4]) for r in recs if not r["grounded"] for f in r["failures"]])
     summary = {
-        "llm": args.model, "chunks": chunks, "source": args.source,
+        "llm": args.model, "provider": args.provider,
+        "provider_label": "Groq cloud API" if args.provider == "groq" else "Ollama on an RTX 4060 laptop GPU",
+        "chunks": chunks, "source": args.source,
         "rows": int(len(df)), "plants": int(df["plant_id"].nunique()),
         "grounding": {
             "total": len(recs), "passed": sum(r["grounded"] for r in recs),
@@ -151,9 +181,9 @@ def main():
         },
         "tasks": tasks,
     }
-    Path("crops/tomato/models/rag_risk").mkdir(parents=True, exist_ok=True)
-    Path("crops/tomato/models/rag_risk/model_card_v1.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    write_report(summary)
+    card.parent.mkdir(parents=True, exist_ok=True)
+    card.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    write_report(summary, report)
     print(json.dumps({t: {k: v.get("roc_auc") if isinstance(v, dict) else v for k, v in m.items()} for t, m in tasks.items()}, indent=2))
 
 

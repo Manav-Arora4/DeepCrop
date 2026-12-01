@@ -4,7 +4,7 @@ Disease-risk service: weighted fusion of three separately built scorers (ml/fusi
   photo   P(diseased) = 1 - P(healthy) from the leaf-photo model's stored class probabilities
   sensor  7-day risk from the sensor scorer (ml/sensor_risk), fed daily averages of the plant's
           last three days of readings (the model was trained on one observation per day)
-  rag     grounded 0-1 assessment from the RAG + LLM scorer (ml/rag_risk); needs Ollama
+  rag     grounded 0-1 assessment from the RAG + LLM scorer (ml/rag_risk); Ollama, or Groq with Ollama fallback
 
 A scorer with no input, a demo/untrained model, or a failed grounding check is left out and
 the remaining weights are renormalised. Weights are provisional until fitted on paired data,
@@ -137,7 +137,7 @@ class DiseaseRiskService:
             details["sensor"] = {"skipped": "sensor model not trained (run python -m ml.sensor_risk.train)"}
 
         # 3. RAG + LLM scorer
-        if latest and self.settings.LLM_PROVIDER == "ollama":
+        if latest and self.settings.LLM_PROVIDER in ("ollama", "groq"):
             from ml.rag_risk.scorer import score as rag_score
             hum = [d["humidity"] for d in days if d["humidity"] is not None]
             rag_readings = {
@@ -146,13 +146,17 @@ class DiseaseRiskService:
             }
             photo_in = {"disease": cv_obj.disease, "confidence": cv_obj.confidence} if photo is not None else None
             try:
+                s = self.settings
+                llm = (dict(provider="groq", model=s.GROQ_MODEL, api_key=s.GROQ_API_KEY,
+                            fallback_model=s.OLLAMA_MODEL if s.LLM_FALLBACK_TO_OLLAMA else None)
+                       if s.LLM_PROVIDER == "groq" else dict(provider="ollama", model=s.OLLAMA_MODEL))
                 r = await asyncio.wait_for(rag_score(
                     rag_readings, growth_stage, photo=photo_in, crop_id=req.crop_id,
-                    model=self.settings.OLLAMA_MODEL, base_url=self.settings.OLLAMA_BASE_URL), timeout=150)
+                    base_url=s.OLLAMA_BASE_URL, **llm), timeout=150)
                 if r.grounded:
                     rag = r.score
                     details["rag"] = {"likely_diseases": r.likely_diseases, "references": r.references,
-                                      "evidence": r.evidence, "model": r.model}
+                                      "evidence": r.evidence, "model": r.model, "provider": r.provider}
                 else:
                     details["rag"] = {"skipped": "answer failed grounding checks", "failures": r.failures}
             except Exception as e:

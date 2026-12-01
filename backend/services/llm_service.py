@@ -63,6 +63,27 @@ class OllamaProvider(BaseLLMProvider):
         }
 
 
+class GroqProvider(BaseLLMProvider):
+    """Groq cloud LLM (OpenAI-compatible API). Used when LLM_PROVIDER=groq."""
+
+    def __init__(self, api_key: str = "", model: str = "openai/gpt-oss-120b"):
+        self.api_key = api_key
+        self.model = model
+
+    def is_available(self) -> bool:
+        return bool(self.api_key)
+
+    async def generate(self, system_prompt: str, user_message: str) -> str:
+        from backend.services.groq_client import groq_chat
+        return await groq_chat(self.api_key, self.model, [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_message},
+        ], temperature=0.1, seed=None)
+
+    def get_provider_info(self) -> Dict[str, Any]:
+        return {"provider": "groq", "model": self.model, "available": self.is_available()}
+
+
 class DeepSeekProvider(BaseLLMProvider):
     """DeepSeek Cloud LLM provider (inactive stub if no API key set)."""
 
@@ -106,13 +127,29 @@ class LLMService:
     def __init__(self):
         settings = get_settings()
         self.settings = settings
+        self.fallback = None
         if settings.LLM_PROVIDER == "deepseek":
             self.provider = DeepSeekProvider(api_key=settings.DEEPSEEK_API_KEY, model=settings.DEEPSEEK_MODEL)
+        elif settings.LLM_PROVIDER == "groq":
+            self.provider = GroqProvider(api_key=settings.GROQ_API_KEY, model=settings.GROQ_MODEL)
+            if settings.LLM_FALLBACK_TO_OLLAMA:
+                self.fallback = OllamaProvider(base_url=settings.OLLAMA_BASE_URL, model=settings.OLLAMA_MODEL)
         else:
             self.provider = OllamaProvider(base_url=settings.OLLAMA_BASE_URL, model=settings.OLLAMA_MODEL)
+        self.used = self.provider
 
     async def generate_response(self, system_prompt: str, user_message: str) -> str:
-        return await self.provider.generate(system_prompt, user_message)
+        self.used = self.provider
+        try:
+            return await self.provider.generate(system_prompt, user_message)
+        except Exception:
+            if self.fallback is None:
+                raise
+            self.used = self.fallback
+            return await self.fallback.generate(system_prompt, user_message)
 
     def get_info(self) -> Dict[str, Any]:
-        return self.provider.get_provider_info()
+        info = self.used.get_provider_info()
+        if self.used is not self.provider:
+            info["fallback_from"] = self.provider.get_provider_info()["provider"]
+        return info
