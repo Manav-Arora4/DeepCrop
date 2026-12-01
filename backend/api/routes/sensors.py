@@ -38,12 +38,13 @@ async def submit_sensor_reading(
 async def get_latest_sensor_reading(
     plant_id: str = Query(..., description="ID of monitored plant"),
     crop_id: str = Query(..., description="ID of crop module"),
+    source: str = Query(default="all", pattern="^(real|simulated|all)$", description="'real' for live ESP32 data, 'simulated' for simulator data, 'all' for both"),
     db: AsyncSession = Depends(get_session),
     manager: CropManager = Depends(get_crop_manager),
 ):
     """Retrieve the most recent environmental reading for a given plant."""
     service = SensorService(db, manager)
-    reading = await service.get_latest(plant_id, crop_id)
+    reading = await service.get_latest(plant_id, crop_id, None if source == "all" else source)
     if not reading:
         raise HTTPException(status_code=404, detail=f"No sensor readings found for plant '{plant_id}'.")
     return reading
@@ -54,12 +55,13 @@ async def get_sensor_history(
     plant_id: str = Query(..., description="ID of monitored plant"),
     crop_id: str = Query(..., description="ID of crop module"),
     range: str = Query(default="1d", pattern="^(1h|6h|1d|7d|30d)$"),
+    source: str = Query(default="all", pattern="^(real|simulated|all)$", description="'real' for live ESP32 data, 'simulated' for simulator data, 'all' for both"),
     db: AsyncSession = Depends(get_session),
     manager: CropManager = Depends(get_crop_manager),
 ):
     """Retrieve historical time-series readings with threshold statuses."""
     service = SensorService(db, manager)
-    readings = await service.get_history(plant_id, crop_id, range)
+    readings = await service.get_history(plant_id, crop_id, range, None if source == "all" else source)
     return SensorHistoryResponse(readings=readings, range=range, count=len(readings))
 
 

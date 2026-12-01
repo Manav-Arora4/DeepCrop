@@ -104,11 +104,15 @@ class SensorService:
 
         return self._to_response(record, thresholds)
 
-    async def get_latest(self, plant_id: str, crop_id: str) -> Optional[SensorReadingResponse]:
+    async def get_latest(self, plant_id: str, crop_id: str, source: Optional[str] = None) -> Optional[SensorReadingResponse]:
+        """source: 'real' or 'simulated' to keep live and simulated data apart; None returns either."""
         thresholds = self.crop_manager.get_thresholds(crop_id) or {}
+        conds = [SensorReading.plant_id == plant_id, SensorReading.crop_id == crop_id]
+        if source:
+            conds.append(SensorReading.data_source == source)
         stmt = (
             select(SensorReading)
-            .where(and_(SensorReading.plant_id == plant_id, SensorReading.crop_id == crop_id))
+            .where(and_(*conds))
             .order_by(SensorReading.timestamp.desc())
             .limit(1)
         )
@@ -118,7 +122,9 @@ class SensorService:
             return None
         return self._to_response(record, thresholds)
 
-    async def get_history(self, plant_id: str, crop_id: str, range_code: str = "1d") -> List[SensorReadingResponse]:
+    async def get_history(
+        self, plant_id: str, crop_id: str, range_code: str = "1d", source: Optional[str] = None
+    ) -> List[SensorReadingResponse]:
         thresholds = self.crop_manager.get_thresholds(crop_id) or {}
         now = datetime.now(timezone.utc)
         deltas = {
@@ -130,15 +136,14 @@ class SensorService:
         }
         since = now - deltas.get(range_code, timedelta(days=1))
 
-        stmt = (
-            select(SensorReading)
-            .where(and_(
-                SensorReading.plant_id == plant_id,
-                SensorReading.crop_id == crop_id,
-                SensorReading.timestamp >= since,
-            ))
-            .order_by(SensorReading.timestamp.asc())
-        )
+        conds = [
+            SensorReading.plant_id == plant_id,
+            SensorReading.crop_id == crop_id,
+            SensorReading.timestamp >= since,
+        ]
+        if source:
+            conds.append(SensorReading.data_source == source)
+        stmt = select(SensorReading).where(and_(*conds)).order_by(SensorReading.timestamp.asc())
         res = await self.db.execute(stmt)
         records = res.scalars().all()
         return [self._to_response(r, thresholds) for r in records]

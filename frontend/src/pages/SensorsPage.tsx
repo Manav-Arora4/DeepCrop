@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import clsx from 'clsx'
 import { getSensorHistory, simulateSensors } from '../api/sensors'
+import { useFeedSource } from '../components/FeedMode'
 import { getCropDetail } from '../api/crops'
 import DataSourceBadge from '../components/badges/DataSourceBadge'
 import PageHeader from '../components/PageHeader'
@@ -37,15 +38,19 @@ function fmt(v: number | null, digits: number) {
   return v == null ? '—' : v.toFixed(digits)
 }
 
+// Shows only the feed picked by the top-left toggle: live ESP32 readings or simulated ones
 export default function SensorsPage() {
+  const source = useFeedSource()
+  const isSim = source === 'simulated'
   const qc = useQueryClient()
   const [range, setRange] = useState<TimeRange>('1d')
   const [scenario, setScenario] = useState<Scenario>('optimal')
 
   const { data, isLoading } = useQuery({
-    queryKey: ['sensor-history', PLANT_ID, CROP_ID, range],
-    queryFn: () => getSensorHistory(PLANT_ID, CROP_ID, range),
+    queryKey: ['sensor-history', PLANT_ID, CROP_ID, range, source],
+    queryFn: () => getSensorHistory(PLANT_ID, CROP_ID, range, source),
     retry: false,
+    refetchInterval: isSim ? false : 20_000,
   })
   const { data: crop } = useQuery({ queryKey: ['crop', CROP_ID], queryFn: () => getCropDetail(CROP_ID) })
 
@@ -78,8 +83,12 @@ export default function SensorsPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Sensors"
-        description="Readings from the field unit over time. The mint band is tomato's optimal range."
+        title={isSim ? 'Sensors · simulated' : 'Sensors'}
+        description={
+          isSim
+            ? "Synthetic readings for testing and demos, kept apart from the field unit's live data. The mint band is tomato's optimal range."
+            : "Live readings from the ESP32 field unit over time. The mint band is tomato's optimal range."
+        }
         actions={
           <>
             <div role="group" aria-label="Time range" className="flex rounded-full bg-shell p-1">
@@ -98,34 +107,47 @@ export default function SensorsPage() {
                 </button>
               ))}
             </div>
-            <label htmlFor="sim-scenario" className="sr-only">Simulated scenario</label>
-            <select
-              id="sim-scenario"
-              value={scenario}
-              onChange={(e) => setScenario(e.target.value as Scenario)}
-              className="rounded-tile border-0 bg-card px-3 py-2.5 text-sm font-medium shadow-card"
-            >
-              <option value="optimal">Optimal</option>
-              <option value="drought">Drought stress</option>
-              <option value="overwatered">Overwatered</option>
-              <option value="disease_risk">Disease-conducive</option>
-              <option value="random">Random stress</option>
-            </select>
-            <button type="button" className="btn-primary" onClick={() => sim.mutate()} disabled={sim.isPending}>
-              {sim.isPending ? 'Adding…' : 'Add 5 simulated'}
-            </button>
+            {isSim && (
+              <>
+                <label htmlFor="sim-scenario" className="sr-only">Simulated scenario</label>
+                <select
+                  id="sim-scenario"
+                  value={scenario}
+                  onChange={(e) => setScenario(e.target.value as Scenario)}
+                  className="rounded-tile border-0 bg-card px-3 py-2.5 text-sm font-medium shadow-card"
+                >
+                  <option value="optimal">Optimal</option>
+                  <option value="drought">Drought stress</option>
+                  <option value="overwatered">Overwatered</option>
+                  <option value="disease_risk">Disease-conducive</option>
+                  <option value="random">Random stress</option>
+                </select>
+                <button type="button" className="btn-primary" onClick={() => sim.mutate()} disabled={sim.isPending}>
+                  {sim.isPending ? 'Adding…' : 'Add 5 simulated'}
+                </button>
+              </>
+            )}
           </>
         }
       />
+
+      {isSim && (
+        <div role="note" className="flex items-center gap-3 rounded-card bg-warn-field px-5 py-3.5 text-sm font-semibold text-warn">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-warn" />
+          Simulated feed. Nothing here comes from the ESP32. Switch the toggle at the top left off to see live data.
+        </div>
+      )}
+      {sim.isError && <p className="text-sm text-alert">Couldn't reach the backend. Check that it's running on port 8000.</p>}
 
       {isLoading ? (
         <div className="card h-80 animate-pulse" />
       ) : readings.length === 0 ? (
         <div className="card flex flex-col items-center gap-2 p-12 text-center">
-          <p className="text-lg font-semibold">No readings in the last {range}</p>
+          <p className="text-lg font-semibold">No {isSim ? 'simulated' : 'live'} readings in the last {range}</p>
           <p className="max-w-md text-sm text-muted">
-            Power the ESP32 field unit to stream live readings, or add simulated ones with the button above. Simulated readings stay
-            labelled as simulated.
+            {isSim
+              ? 'Pick a scenario and add simulated readings with the button above.'
+              : 'Power the ESP32 field unit and it will stream a reading every minute. For test data, switch on the simulated feed at the top left.'}
           </p>
         </div>
       ) : (
