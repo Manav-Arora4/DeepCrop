@@ -122,6 +122,9 @@ Please provide an evidence-based recommendation for the farmer.
 
         try:
             raw_text = await self.llm_service.generate_response(SYSTEM_PROMPT, user_message)
+            # Record the model that actually answered (Groq may have fallen back to Ollama)
+            provider_info = self.llm_service.get_info()
+            provider_name, model_name = provider_info["provider"], provider_info["model"]
         except Exception:
             # No generated advice is invented when the LLM is down; show the inputs and the passages found
             titles = "\n".join(f"- {r['metadata'].get('title', r['source'])} ({r['metadata'].get('section', '')})" for r in retrieved)

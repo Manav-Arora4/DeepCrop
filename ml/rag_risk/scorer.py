@@ -2,8 +2,9 @@
 RAG + LLM disease-risk scorer: the third scorer in the weighted fusion (ml/fusion.py).
 
 Given one plant's current conditions (and, when available, the photo model's diagnosis), it
-retrieves matching passages from the crop knowledge base and asks a local LLM (Ollama) for a
-0-1 disease-risk score with cited evidence. Every answer is checked before it is used:
+retrieves matching passages from the crop knowledge base and asks an LLM (local Ollama, or Groq's
+cloud API when LLM_PROVIDER=groq, falling back to Ollama) for a 0-1 disease-risk score with cited
+evidence. Every answer is checked before it is used:
 
   - readings_cited: every number the model quotes must equal the reading it was given
   - reasons: any number in a reason must be a reading or appear in the passage it cites
@@ -55,6 +56,7 @@ class RagRisk:
     failures: List[str] = field(default_factory=list)
     attempts: int = 0
     model: str = ""
+    provider: str = ""
 
 
 def build_query(readings: Dict[str, float], growth_stage: str, photo: Optional[Dict[str, Any]]) -> str:
@@ -103,14 +105,20 @@ def check(answer: Dict[str, Any], readings: Dict[str, float], chunk_ids: List[st
     return fails
 
 
-async def ask(client: httpx.AsyncClient, model: str, base_url: str, prompt: str) -> Dict[str, Any]:
-    r = await client.post(f"{base_url}/api/chat", json={
-        "model": model, "stream": False, "format": "json", "keep_alive": "30m",
-        "options": {"temperature": 0, "seed": 42, "num_ctx": 4096},
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
-    }, timeout=180)
-    r.raise_for_status()
-    text = r.json()["message"]["content"]
+async def ask(client: httpx.AsyncClient, model: str, base_url: str, prompt: str,
+              provider: str = "ollama", api_key: str = "") -> Dict[str, Any]:
+    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]
+    if provider == "groq":
+        from backend.services.groq_client import groq_chat
+        text = await groq_chat(api_key, model, messages, json_mode=True, client=client, timeout=90)
+    else:
+        r = await client.post(f"{base_url}/api/chat", json={
+            "model": model, "stream": False, "format": "json", "keep_alive": "30m",
+            "options": {"temperature": 0, "seed": 42, "num_ctx": 4096},
+            "messages": messages,
+        }, timeout=180)
+        r.raise_for_status()
+        text = r.json()["message"]["content"]
     try:
         return json.loads(text)
     except json.JSONDecodeError:
@@ -127,7 +135,12 @@ async def score(
     base_url: str = "http://localhost:11434",
     k: int = 5,
     client: Optional[httpx.AsyncClient] = None,
+    provider: str = "ollama",
+    api_key: str = "",
+    fallback_model: Optional[str] = None,
 ) -> RagRisk:
+    """provider='groq' uses Groq with `model`; if a Groq call fails and fallback_model is set, the
+    rest of this assessment runs on local Ollama with fallback_model (recorded in result.provider)."""
     readings = {k_: round(float(v), 2) for k_, v in readings.items() if v is not None}
     passages = await get_rag_service().retrieve(crop_id, build_query(readings, growth_stage, photo), k=k)
     chunk_ids = [p["chunk_id"] for p in passages]
@@ -139,13 +152,19 @@ async def score(
 
     own_client = client is None
     client = client or httpx.AsyncClient()
-    result = RagRisk(score=None, level=None, grounded=False, model=model)
+    result = RagRisk(score=None, level=None, grounded=False, model=model, provider=provider)
     try:
         answer, fails = {}, []
         for attempt in (1, 2):
             p = prompt if attempt == 1 else prompt + "\n\nYour previous answer failed these checks; fix them:\n- " + "\n- ".join(fails)
             try:
-                answer = await ask(client, model, base_url, p)
+                try:
+                    answer = await ask(client, result.model, base_url, p, result.provider, api_key)
+                except Exception:
+                    if result.provider != "groq" or not fallback_model:
+                        raise
+                    result.provider, result.model = "ollama", fallback_model
+                    answer = await ask(client, result.model, base_url, p)
                 fails = check(answer, readings, chunk_ids, {p["chunk_id"]: p["content"] for p in passages})
             except Exception as e:
                 fails = [f"LLM call failed: {e}"]
