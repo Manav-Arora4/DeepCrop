@@ -105,7 +105,7 @@ def check(answer: Dict[str, Any], readings: Dict[str, float], chunk_ids: List[st
 
 async def ask(client: httpx.AsyncClient, model: str, base_url: str, prompt: str) -> Dict[str, Any]:
     r = await client.post(f"{base_url}/api/chat", json={
-        "model": model, "stream": False, "format": "json",
+        "model": model, "stream": False, "format": "json", "keep_alive": "30m",
         "options": {"temperature": 0, "seed": 42, "num_ctx": 4096},
         "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
     }, timeout=180)

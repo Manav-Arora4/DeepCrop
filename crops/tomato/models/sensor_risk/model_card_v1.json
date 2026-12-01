@@ -148,5 +148,13 @@
   "weights_files": {
     "detection": "sensor_detection_v1.joblib",
     "risk_7d": "sensor_risk_7d_v1.joblib"
+  },
+  "deployment_input": {
+    "updated": "2026-12-02",
+    "training_cadence": "one observation per plant per day, taken 08:00-09:59 IST (840 rows, 30 plants, 28 days)",
+    "live_cadence": "the ESP32 node posts every 5 s (about 17,000 readings a day)",
+    "how_live_data_is_fed": "backend/services/disease_risk_service.py averages the plant's readings into 24 h windows ending at the assessed reading (up to 3 windows, oldest first, empty windows skipped, same data_source only). Each window becomes one model row, so the *_3 rolling features span 3 days as in training.",
+    "known_mismatch": "training rows are morning snapshots, live rows are 24 h means. Daily means smooth out the humid early-morning peak, so humidity features run lower than in training and risk may be understated. hours_humid_proxy_3 counts days whose mean RH > 85%, not hours.",
+    "held_neutral": "ph_mv_vs_baseline = 0 (no raw-mV baseline is kept), watered_last_24h = no"
   }
 }

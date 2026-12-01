@@ -8,6 +8,8 @@ from backend.services.crop_manager import CropManager
 
 
 class SensorService:
+    MAX_HISTORY_POINTS = 720
+
     def __init__(self, db: AsyncSession, crop_manager: CropManager):
         self.db = db
         self.crop_manager = crop_manager
@@ -146,4 +148,9 @@ class SensorService:
         stmt = select(SensorReading).where(and_(*conds)).order_by(SensorReading.timestamp.asc())
         res = await self.db.execute(stmt)
         records = res.scalars().all()
+        # The node posts every 5 s (~17k readings a day). Charts don't need more than a few hundred
+        # points, so keep every n-th reading, always including the newest.
+        if len(records) > self.MAX_HISTORY_POINTS:
+            step = -(-len(records) // self.MAX_HISTORY_POINTS)
+            records = records[::-1][::step][::-1]
         return [self._to_response(r, thresholds) for r in records]

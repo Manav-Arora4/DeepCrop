@@ -2,7 +2,8 @@
 Disease-risk service: weighted fusion of three separately built scorers (ml/fusion.py).
 
   photo   P(diseased) = 1 - P(healthy) from the leaf-photo model's stored class probabilities
-  sensor  7-day risk from the sensor scorer (ml/sensor_risk), fed the plant's last three readings
+  sensor  7-day risk from the sensor scorer (ml/sensor_risk), fed daily averages of the plant's
+          last three days of readings (the model was trained on one observation per day)
   rag     grounded 0-1 assessment from the RAG + LLM scorer (ml/rag_risk); needs Ollama
 
 A scorer with no input, a demo/untrained model, or a failed grounding check is left out and
@@ -11,9 +12,9 @@ so every result is stored with model_status "provisional" and its per-scorer bre
 """
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import pandas as pd
 from sqlalchemy import select
@@ -30,6 +31,8 @@ from ml.fusion import DEFAULT_WEIGHTS, fuse, photo_score
 
 SENSOR_MODEL = Path("crops/{crop}/models/sensor_risk/sensor_risk_7d_v1.joblib")
 FUSION_VERSION = "fusion_v1"
+DAY = timedelta(days=1)
+SENSOR_DAYS = 3  # the model's rolling features span its last 3 observations = 3 days
 _sensor_models: Dict[str, Any] = {}
 
 
@@ -58,25 +61,46 @@ class DiseaseRiskService:
         self.crop_manager = crop_manager
         self.settings = get_settings()
 
-    async def _recent_readings(self, plant_id: str, upto_id: Optional[int]) -> list:
-        q = select(SensorReading).where(SensorReading.plant_id == plant_id)
-        if upto_id:
-            q = q.where(SensorReading.id <= upto_id)
-            # Stay within the anchor reading's source so live and simulated data never mix
-            anchor = await self.db.get(SensorReading, upto_id)
-            if anchor is not None:
-                q = q.where(SensorReading.data_source == anchor.data_source)
-        res = await self.db.execute(q.order_by(SensorReading.timestamp.desc()).limit(3))
-        return list(reversed(res.scalars().all()))
+    async def _daily_means(self, plant_id: str, anchor_id: Optional[int]) -> List[Dict[str, Any]]:
+        """Average the plant's readings into 24 h windows ending at the anchor reading, oldest first.
 
-    def _sensor_features(self, readings: list, growth_stage: str) -> Optional[pd.DataFrame]:
+        The node posts every 5 s, but the sensor model was trained on one observation per day, so
+        its "last 3 observations" features must mean the last 3 days, not the last 15 seconds.
+        Window 0 is (anchor - 24 h, anchor], window 1 the 24 h before that, and so on. Windows with no
+        readings are skipped. Only readings from the anchor's source are used, so live and simulated
+        data never mix.
+        """
+        anchor = await self.db.get(SensorReading, anchor_id) if anchor_id else None
+        if anchor is None:
+            return []
+        end = anchor.timestamp
+        q = select(SensorReading.timestamp, SensorReading.temperature, SensorReading.humidity, SensorReading.moisture).where(
+            SensorReading.plant_id == plant_id,
+            SensorReading.data_source == anchor.data_source,
+            SensorReading.timestamp > end - SENSOR_DAYS * DAY,
+            SensorReading.timestamp <= end,
+        )
+        windows: Dict[int, list] = {}
+        for ts, temp, hum, moist in (await self.db.execute(q)).all():
+            windows.setdefault(min(int((end - ts) / DAY), SENSOR_DAYS - 1), []).append((temp, hum, moist))
+
+        def mean(rows, i):
+            vals = [r[i] for r in rows if r[i] is not None]
+            return sum(vals) / len(vals) if vals else None
+
+        return [{
+            "timestamp": end - w * DAY, "temperature": mean(rows, 0), "humidity": mean(rows, 1),
+            "moisture": mean(rows, 2), "n_readings": len(rows),
+        } for w, rows in sorted(windows.items(), reverse=True)]
+
+    def _sensor_features(self, days: List[Dict[str, Any]], growth_stage: str) -> Optional[pd.DataFrame]:
         from ml.sensor_risk.features import FEATURES, build_features
         rows = [{
-            "plant_id": "p", "ts": r.timestamp, "temperature_c": r.temperature, "humidity_pct": r.humidity,
-            "soil_moisture_pct": r.moisture,
+            "plant_id": "p", "ts": d["timestamp"], "temperature_c": d["temperature"], "humidity_pct": d["humidity"],
+            "soil_moisture_pct": d["moisture"],
             # The app stores calibrated-style pH, the model was trained on raw mV: hold the pH feature neutral
             "soil_ph_mv": 0.0, "watered_last_24h": "no", "growth_stage": growth_stage,
-        } for r in readings]
+        } for d in days]
         df = pd.DataFrame(rows)
         if df[["temperature_c", "humidity_pct", "soil_moisture_pct"]].iloc[-1].isna().any():
             return None
@@ -97,21 +121,25 @@ class DiseaseRiskService:
             details["photo"] = {"skipped": f"photo model status is '{cv_obj.model_status}'"}
 
         # 2. Sensor scorer
-        readings = await self._recent_readings(req.plant_id, req.sensor_reading_id) if req.sensor_reading_id else []
-        latest = readings[-1] if readings else None
+        latest = await self.db.get(SensorReading, req.sensor_reading_id) if req.sensor_reading_id else None
+        days = await self._daily_means(req.plant_id, req.sensor_reading_id) if latest else []
         model = _load_sensor_model(req.crop_id)
         if latest and model is not None:
-            feats = self._sensor_features(readings, growth_stage)
+            feats = self._sensor_features(days, growth_stage) if days else None
             if feats is not None:
                 sensor = round(float(model.predict_proba(feats)[0, 1]), 4)
-                details["sensor"] = {"readings_used": len(readings), "data_source": latest.data_source, "model": "sensor_risk_v1.0"}
+                details["sensor"] = {
+                    "input": "daily means over 24 h windows", "days_used": len(days),
+                    "readings_used": sum(d["n_readings"] for d in days),
+                    "data_source": latest.data_source, "model": "sensor_risk_v1.0",
+                }
         elif latest:
             details["sensor"] = {"skipped": "sensor model not trained (run python -m ml.sensor_risk.train)"}
 
         # 3. RAG + LLM scorer
         if latest and self.settings.LLM_PROVIDER == "ollama":
             from ml.rag_risk.scorer import score as rag_score
-            hum = [r.humidity for r in readings if r.humidity is not None]
+            hum = [d["humidity"] for d in days if d["humidity"] is not None]
             rag_readings = {
                 "temperature_c": latest.temperature, "humidity_pct": latest.humidity, "soil_moisture_pct": latest.moisture,
                 "humidity_mean_3": sum(hum) / len(hum) if hum else None, "humidity_max_3": max(hum) if hum else None,

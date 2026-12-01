@@ -50,7 +50,7 @@ export default function SensorsPage() {
     queryKey: ['sensor-history', PLANT_ID, CROP_ID, range, source],
     queryFn: () => getSensorHistory(PLANT_ID, CROP_ID, range, source),
     retry: false,
-    refetchInterval: isSim ? false : 20_000,
+    refetchInterval: isSim ? false : 10_000,
   })
   const { data: crop } = useQuery({ queryKey: ['crop', CROP_ID], queryFn: () => getCropDetail(CROP_ID) })
 
