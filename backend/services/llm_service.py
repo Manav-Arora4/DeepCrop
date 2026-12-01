@@ -32,6 +32,7 @@ class OllamaProvider(BaseLLMProvider):
                 base_url=self.base_url,
                 model=self.model,
                 temperature=0.1,  # Strict factual grounding for agronomy
+                keep_alive="30m",  # Stay loaded between requests; a cold model takes ~1 min to answer
             )
         return self._llm
 

@@ -122,6 +122,26 @@ def start_ollama():
     if not any(n == model or n.startswith(model + ":") for n in names):
         say(f"WARNING: model '{model}' isn't pulled. Run: ollama pull {model}")
     say(f"Ollama is running ({model}).")
+    warm_up_model(model)
+
+
+def warm_up_model(model):
+    """Load the model onto the GPU in the background so the first risk assessment doesn't wait ~1 min.
+
+    The prompt is a few hundred tokens because the GPU is slow only on its first long prompt,
+    and num_ctx matches the risk scorer's so Ollama doesn't reload the model for it."""
+    filler = "Tomato late blight thrives in cool, humid weather with long leaf wetness. " * 40
+    body = json.dumps({
+        "model": model, "stream": False, "keep_alive": "30m",
+        "options": {"num_ctx": 4096, "num_predict": 1},
+        "messages": [{"role": "user", "content": filler + "Reply with OK."}],
+    })
+    code = ("import sys,urllib.request;urllib.request.urlopen(urllib.request.Request("
+            "'http://127.0.0.1:11434/api/chat',data=sys.argv[1].encode(),"
+            "headers={'Content-Type':'application/json'}),timeout=300)")
+    subprocess.Popen([sys.executable, "-c", code, body], creationflags=DETACHED,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    say("Warming up the language model in the background.")
 
 
 def spawn(name, cmd, url, timeout, pids):

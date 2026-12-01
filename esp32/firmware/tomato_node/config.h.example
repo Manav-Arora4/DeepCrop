@@ -12,7 +12,7 @@
 #define DEVICE_ID "esp32_001"
 #define CROP_ID "tomato"
 #define PLANT_ID "plant_01"
-#define TRANSMIT_INTERVAL_MS 60000 // 60 seconds
+#define TRANSMIT_INTERVAL_MS 5000 // 5 seconds: near real-time dashboard (DHT22 allows one read per 2 s)
 
 // --- Calibration ---
 // Set to true to print raw sensor voltages every second (no Wi-Fi, no uploads).

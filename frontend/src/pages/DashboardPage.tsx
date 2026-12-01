@@ -378,6 +378,12 @@ function RiskCard({ reading, cv, risk }: { reading?: SensorReading; cv?: CVPredi
         </Link>
       </div>
       {!canRun && <p className="text-xs text-muted">Needs a sensor reading or a leaf scan first.</p>}
+      {run.isPending && (
+        <p role="status" className="text-xs text-muted">
+          The language model is reading the knowledge base. This usually takes 10–20 seconds, or up to a minute if the model was idle.
+        </p>
+      )}
+      {run.isError && <p className="text-xs text-alert">The assessment failed. Check that the backend and Ollama are running, then try again.</p>}
     </section>
   )
 }
@@ -422,7 +428,8 @@ export default function DashboardPage() {
     queryKey: ['sensor-latest', PLANT_ID, CROP_ID, source],
     queryFn: () => getLatestSensorReading(PLANT_ID, CROP_ID, source),
     retry: false,
-    refetchInterval: 20_000,
+    // The ESP32 posts every 5 s; poll a bit faster so the cards change as soon as a reading lands
+    refetchInterval: 3_000,
   })
   const { data: cvHistory } = useQuery({
     queryKey: ['cv-history', PLANT_ID],
@@ -438,7 +445,7 @@ export default function DashboardPage() {
     queryKey: ['sensor-history', PLANT_ID, CROP_ID, '1d', source],
     queryFn: () => getSensorHistory(PLANT_ID, CROP_ID, '1d', source),
     retry: false,
-    refetchInterval: 20_000,
+    refetchInterval: 15_000,
   })
   const { data: crop } = useQuery({ queryKey: ['crop', CROP_ID], queryFn: () => getCropDetail(CROP_ID) })
   const cv = cvHistory?.[0]
