@@ -11,6 +11,7 @@ const navItems = [
   { to: '/cv', label: 'Leaf scan' },
   { to: '/recommendations', label: 'Advisor' },
   { to: '/crops', label: 'Crops' },
+  { to: '/hardware', label: 'Hardware' },
 ]
 
 export const PLANT_ID = 'plant_01'
