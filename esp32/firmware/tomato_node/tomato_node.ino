@@ -93,9 +93,11 @@ void loop() {
 
   // Calibration mode: print raw voltages only, no Wi-Fi or uploads
   if (CALIBRATION_MODE) {
-    Serial.printf("[Calibrate] Moisture AO: %.0f mV | pH AO: %.0f mV (probe side: %.0f mV)\n",
-                  moistureMv, phMv, phMv * PH_DIVIDER_RATIO);
-    delay(1000);
+    // DHT22 needs >= 2 s between reads; a failed read prints "nan"
+    Serial.printf("[Calibrate] Moisture AO: %.0f mV | pH AO: %.0f mV (probe side: %.0f mV) | Temp: %.1f C | Hum: %.1f%%\n",
+                  moistureMv, phMv, phMv * PH_DIVIDER_RATIO,
+                  dht.readTemperature(), dht.readHumidity());
+    delay(2000);
     return;
   }
 

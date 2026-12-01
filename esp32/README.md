@@ -19,8 +19,8 @@ No pH buffer solutions are used, so pH readings are uncalibrated and relative on
 | **Soil Moisture** | AO | GPIO 1 (ADC1_CH0) | Analog voltage. Leave DO unconnected |
 | **Soil Moisture** | VCC | 3V3 | Power |
 | **Soil Moisture** | GND | GND | Ground |
-| **Soil pH** | SIG / AO | GPIO 2 (ADC1_CH1) | Analog pH voltage (see voltage warning below) |
-| **Soil pH** | VCC | 3V3 or 5V | Power (see below) |
+| **Soil pH** | SIG | GPIO 2 (ADC1_CH1) | Analog pH voltage, wired directly with no divider |
+| **Soil pH** | VCC | 5V | Power (board is specified for 5 V; see below) |
 | **Soil pH** | GND | GND | Ground |
 
 ### Why these pins
@@ -28,21 +28,10 @@ No pH buffer solutions are used, so pH readings are uncalibrated and relative on
 - On N16R8 modules, **GPIO 35–37** are used by the octal PSRAM and must not be wired.
 - Avoid strapping pins **0, 3, 45, 46**, USB pins **19, 20**, and UART0 pins **43, 44**.
 
-### pH sensor voltage warning
-ESP32-S3 ADC inputs accept **at most 3.3V**, and readings are only accurate up to about 3.1V.
+### pH sensor power and voltage
+The ELECROW Crowtail pH board is specified for **5 V**, so power it from the ESP32's **5V** pin. Connect **SIG directly to GPIO 2 with no resistor divider** (`PH_DIVIDER_RATIO 1.0`).
 
-1. Power the pH board from **3V3** if it works at that voltage. Then no divider is needed (`PH_DIVIDER_RATIO 1.0`).
-2. If it must run from **5V**, measure its output with a multimeter while the probe is in vinegar. Acidic liquids give the highest voltage on most boards. If the output can exceed ~3.0V, add a divider from the resistor kit:
-
-```text
-pH AO ──[ 10kΩ ]──┬── GPIO 2
-                  │
-               [ 20kΩ ]
-                  │
-                 GND
-```
-
-   Then set `PH_DIVIDER_RATIO 1.5` in `config.h`, since (10k + 20k) / 20k = 1.5.
+This is safe because of how the board is built (Elecrow schematic, `docs/parts/crowtail_ph/`). An on-board XC6206 regulator turns VCC into 3.3 V, and the OPA333 op-amp that drives SIG runs from that 3.3 V rail. So SIG can never go above 3.3 V. In practice it sits around 1.4–2.2 V, centred near 1.8 V at pH 7. SIG also passes through a 51 kΩ series resistor on the board, so an external divider would load it and distort the reading.
 
 ### Soil moisture sensor limitations
 The resistive fork probe passes DC current through the soil, so it **corrodes and drifts** with continuous use.
