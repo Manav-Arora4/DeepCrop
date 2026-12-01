@@ -94,3 +94,31 @@ GitHub can't preview `.step` files, so use option 4 for the full assembly.
 All sizes are constants at the top of `field_unit.py`: the case, stake, shield and probe positions. Edit them, then rerun the two commands from option 2 to rebuild every output.
 
 Board sizes are nominal, so measure your own ESP32-S3 and sensor boards before printing. The plant shape is only illustrative.
+
+## Bench wiring model
+
+A second model shows the sensor node exactly as it was wired and tested on 2026-12-02. It has no plant, pot or case: just the ESP32-S3, the MB102 breadboard rails, the DHT22, the moisture board and fork, the Crowtail pH board and probe, and every jumper wire in its real colour on its real pin. It is generated from [`wiring_bench.py`](wiring_bench.py). The wiring table and colour code are in the viewer and in [`esp32/docs/parts/README.md`](../esp32/docs/parts/README.md).
+
+Build it and open the viewer locally:
+
+```bash
+.venv/Scripts/python cad/wiring_bench.py
+```
+
+```bash
+.venv/Scripts/python cad/pack_viewer.py --set wiring
+```
+
+```bash
+.venv/Scripts/python -m http.server 8000 --directory cad
+```
+
+Then open **http://localhost:8000/wiring_viewer.html**.
+
+| File | What it is |
+|---|---|
+| `out/wiring_bench_assembly.step` | Full assembly in colour (about 36 MB, git-ignored; rebuild with the first command) |
+| `out/wiring/*.stl`, `models.json` | Viewer meshes (git-ignored) |
+| `wiring_viewer.html` | Interactive viewer: Wires only, Breadboard on/off, Top view, Zoom to ESP32 |
+
+Pin assignments and wire colours are exact. Board and module sizes are nominal. The ESP32's header pins point down, so on the desk the board rests on its jumper housings.

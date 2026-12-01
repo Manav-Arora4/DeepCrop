@@ -70,6 +70,9 @@ data/external/
 
 # CAD viewer meshes (regenerate: cad/field_unit.py then cad/pack_viewer.py)
 cad/out/viewer/
+cad/out/wiring/
+# Bench wiring STEP is ~36 MB (every breadboard hole and pin label); regenerate with cad/wiring_bench.py
+cad/out/wiring_bench_assembly.step
 
 # start.py / stop.py runtime files
 .run/

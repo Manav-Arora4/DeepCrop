@@ -1,0 +1,408 @@
+<meta charset="utf-8">
+<title>DeepCrop Sensor Node · Bench Wiring</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a large 3D bench on the left, a part inspector on the right; spec sheets below, like a drawing's title block */
+:root {
+  --bg: #F3F5F1;
+  --surface: #FFFFFF;
+  --ink: #18201A;
+  --muted: #5B665E;
+  --line: #D6DCD3;
+  --accent: #C8372A;
+  --leaf: #2F7A45;
+  --stage: #E7ECE5;
+  --grid: #C5CEC2;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111613; --surface: #18201B; --ink: #E6ECE6; --muted: #98A39B; --line: #2C3730;
+    --accent: #F0644F; --leaf: #6CC08A; --stage: #1A221D; --grid: #2E3A32; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111613; --surface: #18201B; --ink: #E6ECE6; --muted: #98A39B; --line: #2C3730;
+  --accent: #F0644F; --leaf: #6CC08A; --stage: #1A221D; --grid: #2E3A32; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px 24px; border-bottom: 2px solid var(--ink); padding-bottom: 14px; }
+h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(28px, 4.5vw, 44px); letter-spacing: -0.02em; line-height: 1.05; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); margin: 6px 0 0; max-width: 62ch; }
+.titleblock { font-family: var(--font-mono); font-size: 12px; display: grid; grid-template-columns: auto auto; gap: 2px 14px; color: var(--muted); }
+.titleblock b { color: var(--ink); font-weight: 500; }
+.status { display: inline-block; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); border: 1px solid var(--accent); padding: 1px 7px; border-radius: 3px; }
+
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; }
+@media (max-width: 900px) { .bench { grid-template-columns: minmax(0, 1fr); } }
+.stage { position: relative; background: var(--stage); border: 1px solid var(--line); border-radius: 6px; height: min(72vh, 680px); min-height: 380px; overflow: hidden; }
+#view { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+#view:active { cursor: grabbing; }
+.toolbar { position: absolute; left: 12px; top: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+.toolbar button { pointer-events: auto; }
+button.chip {
+  font-family: var(--font-mono); font-size: 12px; color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  padding: 6px 10px; border-radius: 4px; cursor: pointer;
+}
+button.chip[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+button.chip:focus-visible, .partrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.loading[hidden] { display: none; }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.hint { position: absolute; left: 12px; bottom: 10px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.scale { position: absolute; right: 12px; bottom: 10px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+
+aside { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.inspect { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; }
+.eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
+.inspect h2 { font-family: var(--font-display); font-size: 20px; margin: 0 0 6px; font-weight: 700; }
+.inspect p { margin: 0; color: var(--muted); }
+.groups { display: flex; flex-direction: column; gap: 12px; max-height: 470px; overflow-y: auto; padding-right: 4px; }
+@media (max-width: 900px) { .groups { max-height: none; } }
+.group h3 { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; display: flex; justify-content: space-between; align-items: center; }
+.group h3 button { font: inherit; background: none; border: 0; color: var(--ink); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; padding: 0; }
+.partrow { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; padding: 4px 6px; border-radius: 4px; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; }
+.partrow:hover { background: var(--stage); }
+.partrow.active { background: var(--stage); box-shadow: inset 2px 0 0 var(--accent); }
+.partrow.off { color: var(--muted); text-decoration: line-through; }
+.swatch { width: 12px; height: 12px; border-radius: 2px; border: 1px solid var(--line); flex: none; }
+
+.sheets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+@media (max-width: 1000px) { .sheets { grid-template-columns: minmax(0, 1fr); } }
+.sheet { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; min-width: 0; }
+.sheet h2 { font-family: var(--font-display); font-weight: 700; font-size: 18px; margin: 0 0 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+td, th { text-align: left; padding: 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 12px; text-align: right; }
+.tag { font-family: var(--font-mono); font-size: 10.5px; padding: 1px 6px; border-radius: 3px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.tag.have { color: var(--leaf); border-color: var(--leaf); }
+.tag.make { color: var(--accent); border-color: var(--accent); }
+.note { font-size: 13.5px; color: var(--muted); margin: 10px 0 0; }
+code { font-family: var(--font-mono); font-size: 12.5px; }
+footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>DeepCrop Sensor Node · Bench Wiring</h1>
+      <p class="sub">The sensor node exactly as it was wired and tested: ESP32-S3, MB102 breadboard rails, DHT22, soil-moisture board and fork, Crowtail pH board and probe. Every jumper is in its real colour and ends on its real pin.</p>
+    </div>
+    <div class="titleblock">
+      <span>Project</span><b>DeepCrop final-year project</b>
+      <span>Units</span><b>mm</b>
+      <span>Overall</span><b>498 × 216 bench</b>
+      <span>Status</span><span class="status">Built &amp; tested</span>
+    </div>
+  </header>
+
+  <section class="bench" aria-label="3D model">
+    <div class="stage">
+      <canvas id="view" aria-label="Rotatable 3D model of the wired sensor node"></canvas>
+      <div class="toolbar" role="toolbar" aria-label="View options">
+        <button class="chip" id="b-xray" aria-pressed="false">Wires only</button>
+        <button class="chip" id="b-bb" aria-pressed="true">Breadboard</button>
+        <button class="chip" id="b-top">Top view</button>
+        <button class="chip" id="b-case">Zoom to ESP32</button>
+        <button class="chip" id="b-reset">Reset view</button>
+      </div>
+      <div class="loading" id="loading">Loading 59 parts…</div>
+      <div class="hint">Drag to rotate · scroll or pinch to zoom · click a part</div>
+      <div class="scale">Grid squares: 25 mm</div>
+    </div>
+    <aside>
+      <div class="inspect" aria-live="polite">
+        <p class="eyebrow" id="i-group">Selected part</p>
+        <h2 id="i-name">Click any part</h2>
+        <p id="i-desc">Click a part in the model or in the list below to see what it is and what it does.</p>
+      </div>
+      <div class="groups" id="groups"></div>
+    </aside>
+  </section>
+
+  <section class="sheets">
+    <div class="sheet">
+      <h2>Wiring</h2>
+      <table>
+        <tr><th>From</th><th>Wire</th><th style="text-align:right">To</th></tr>
+        <tr><td>ESP32 3V3</td><td><span class="tag">red M-F</span></td><td class="num">+ rail</td></tr>
+        <tr><td>ESP32 G</td><td><span class="tag">black M-F</span></td><td class="num">− rail</td></tr>
+        <tr><td>DHT22 +</td><td><span class="tag">red M-F</span></td><td class="num">+ rail</td></tr>
+        <tr><td>DHT22 −</td><td><span class="tag">black M-F</span></td><td class="num">− rail</td></tr>
+        <tr><td>DHT22 OUT</td><td><span class="tag">green F-F</span></td><td class="num">IO4</td></tr>
+        <tr><td>Moisture VCC</td><td><span class="tag">grey M-F</span></td><td class="num">+ rail</td></tr>
+        <tr><td>Moisture GND</td><td><span class="tag">black M-F</span></td><td class="num">− rail</td></tr>
+        <tr><td>Moisture AO</td><td><span class="tag">yellow F-F</span></td><td class="num">IO1 · ADC1</td></tr>
+        <tr><td>pH VCC (Crowtail red)</td><td><span class="tag">orange M-F</span></td><td class="num">5V</td></tr>
+        <tr><td>pH GND (Crowtail black)</td><td><span class="tag">black M-M</span></td><td class="num">− rail</td></tr>
+        <tr><td>pH SIG (Crowtail yellow)</td><td><span class="tag">blue M-F</span></td><td class="num">IO2 · ADC1</td></tr>
+        <tr><td>USB-A to C cable</td><td><span class="tag">UART port</span></td><td class="num">PC · COM3</td></tr>
+      </table>
+      <p class="note">Crowtail white (NC) is left empty. The pH signal goes straight to IO2: the board's own 3.3 V regulator keeps SIG below 3.3 V, so there is no resistor divider.</p>
+    </div>
+    <div class="sheet">
+      <h2>Colour code</h2>
+      <table>
+        <tr><td><span class="swatch" style="display:inline-block;background:#D32F2F"></span> Red</td><td class="num">3.3 V power</td></tr>
+        <tr><td><span class="swatch" style="display:inline-block;background:#9E9E9E"></span> Grey</td><td class="num">3.3 V (moisture VCC)</td></tr>
+        <tr><td><span class="swatch" style="display:inline-block;background:#151515"></span> Black</td><td class="num">Ground</td></tr>
+        <tr><td><span class="swatch" style="display:inline-block;background:#F57C00"></span> Orange</td><td class="num">5 V (pH board only)</td></tr>
+        <tr><td><span class="swatch" style="display:inline-block;background:#F2C318"></span> Yellow</td><td class="num">Moisture signal</td></tr>
+        <tr><td><span class="swatch" style="display:inline-block;background:#2E9E4F"></span> Green</td><td class="num">DHT22 signal</td></tr>
+        <tr><td><span class="swatch" style="display:inline-block;background:#1E63D6"></span> Blue</td><td class="num">pH signal</td></tr>
+      </table>
+      <p class="note">Colours have no electrical effect; they only make the wiring readable. Only the front rail pair is used, with + on the outside.</p>
+    </div>
+    <div class="sheet">
+      <h2>Electrical notes</h2>
+      <table>
+        <tr><td>Logic level</td><td class="num">3.3 V max on any GPIO</td></tr>
+        <tr><td>Analog inputs</td><td class="num">ADC1 only (IO1, IO2)</td></tr>
+        <tr><td>Avoid</td><td class="num">RST, IO35–37 (PSRAM)</td></tr>
+        <tr><td>Moisture calibration</td><td class="num">dry 3150 · wet 1700 mV</td></tr>
+        <tr><td>pH near neutral</td><td class="num">≈ 1740 mV (relative)</td></tr>
+        <tr><td>Report rate</td><td class="num">every 5 s over Wi-Fi</td></tr>
+        <tr><td>USB cable</td><td class="num">A-to-C (no power from C-to-C)</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    Generated from <code>cad/wiring_bench.py</code> in the DeepCrop repository; the STEP assembly is <code>cad/out/wiring_bench_assembly.step</code>. Pin assignments and wire colours are exact; board and module sizes are nominal. The ESP32's pins point down, so on the desk it rests on its jumper housings. The full parts reference is in <code>esp32/docs/parts/README.md</code>.
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+<script>
+(function () {
+  const canvas = document.getElementById('view');
+  const stage = canvas.parentElement;
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, 1, 5, 6000);
+  const controls = new THREE.OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f86, 0.75));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.75);
+  sun.position.set(400, 900, 600);
+  scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.3);
+  fill.position.set(-600, 300, -400);
+  scene.add(fill);
+
+  // CAD is Z-up in mm; three.js is Y-up
+  const model = new THREE.Group();
+  model.rotation.x = -Math.PI / 2;
+  scene.add(model);
+
+  let grid;
+  function applyTheme() {
+    scene.background = new THREE.Color(css('--stage'));
+    if (grid) scene.remove(grid);
+    grid = new THREE.GridHelper(600, 24, new THREE.Color(css('--grid')), new THREE.Color(css('--grid')));
+    grid.position.set(40, -0.2, 0);
+    scene.add(grid);
+  }
+  applyTheme();
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  const HOME = { pos: new THREE.Vector3(150, 300, 340), target: new THREE.Vector3(20, 0, 10) };
+  const TOP = { pos: new THREE.Vector3(40, 520, 1), target: new THREE.Vector3(40, 0, 0) };
+  const CASE = { pos: new THREE.Vector3(25, 120, 165), target: new THREE.Vector3(-30, 12, 55) };
+  function fly(view) {
+    camera.position.copy(view.pos);
+    controls.target.copy(view.target);
+    controls.update();
+  }
+  fly(HOME);
+
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(stage);
+  resize();
+
+  const meshes = {};
+  const parts = [];
+  const rows = {};
+  let selected = null;
+  const state = { xray: false };
+  const isWire = (p) => p.group === 'Wires' || p.name.startsWith('crowtail_') || p.name.startsWith('lead_');
+
+  function baseOpacity(name) {
+    const p = parts.find((q) => q.name === name);
+    if (state.xray && p && !isWire(p)) return 0.12;
+    return 1;
+  }
+  function applyMaterials() {
+    for (const p of parts) {
+      const m = meshes[p.name];
+      if (!m) continue;
+      const o = baseOpacity(p.name);
+      m.material.opacity = o;
+      m.material.transparent = o < 1;
+      m.material.depthWrite = o >= 0.99;
+      m.material.emissive.setHex(selected === p.name ? 0x5a1a10 : 0x000000);
+    }
+  }
+
+  function select(name) {
+    selected = name;
+    const p = parts.find((q) => q.name === name);
+    document.getElementById('i-group').textContent = p ? p.group : 'Selected part';
+    document.getElementById('i-name').textContent = p ? pretty(p.name) : 'Click any part';
+    document.getElementById('i-desc').textContent = p ? p.description : '';
+    for (const [n, r] of Object.entries(rows)) r.classList.toggle('active', n === name);
+    applyMaterials();
+  }
+  function pretty(n) {
+    const map = { esp32_pcb: 'ESP32-S3 board', esp32_metal: 'Module shield and USB-C sockets', esp32_parts: 'ESP32-S3 components',
+      esp32_antenna: 'Wi-Fi antenna', esp32_leds: 'Status LEDs', esp32_silkscreen: 'Pin labels', header_spacers: 'Header spacers', header_pins: 'Header pins',
+      breadboard: 'MB102 breadboard', breadboard_holes: 'Contact holes', rail_plus_stripe: '+ rail stripe', rail_minus_stripe: '− rail stripe', rail_marks: 'Rail marks',
+      dht22_pcb: 'DHT22 module board', dht22_sensor: 'DHT22 sensor', dht22_grille: 'DHT22 grille',
+      lm393_pcb: 'Moisture board (LM393)', lm393_parts: 'Trimmer and comparator', lm393_knob: 'Trimmer screw', lm393_leds: 'Moisture board LEDs',
+      moisture_fork: 'Moisture fork probe', moisture_fork_traces: 'Fork traces', lead_fork_0: 'Fork lead 1', lead_fork_1: 'Fork lead 2',
+      module_header_spacers: 'Module header spacers', module_header_pins: 'Module header pins', module_silkscreen: 'Module pin labels',
+      ph_pcb: 'Crowtail pH board', ph_socket: 'Crowtail socket', ph_bnc: 'BNC socket', ph_components: 'pH board components',
+      ph_probe_plug: 'BNC plug', ph_probe_cable: 'Probe cable', ph_probe_body: 'pH electrode', ph_probe_cap: 'Storage cap (KCl)', ph_probe_bulb: 'Glass bulb',
+      crowtail_plugs: 'Crowtail plugs', plug_tape: 'Tape on the free plug', crowtail_gnd: 'Crowtail GND (black)', crowtail_vcc: 'Crowtail VCC (red)',
+      crowtail_nc: 'Crowtail NC (white)', crowtail_sig: 'Crowtail SIG (yellow)', jumper_housings: 'Jumper housings', jumper_pins: 'Jumper pins',
+      wire_esp_3v3: '3V3 → + rail (red)', wire_esp_gnd: 'G → − rail (black)', wire_dht_vcc: 'DHT22 + → + rail (red)', wire_dht_gnd: 'DHT22 − → − rail (black)',
+      wire_dht_out: 'DHT22 OUT → IO4 (green)', wire_moist_vcc: 'Moisture VCC → + rail (grey)', wire_moist_gnd: 'Moisture GND → − rail (black)',
+      wire_moist_ao: 'Moisture AO → IO1 (yellow)', wire_ph_gnd: 'pH GND → − rail (black)', wire_ph_vcc: 'pH VCC → 5V (orange)', wire_ph_sig: 'pH SIG → IO2 (blue)',
+      usb_c_plug: 'USB-C plug', usb_overmolds: 'USB cable ends', usb_cable: 'USB cable', usb_a_plug: 'USB-A plug' };
+    return map[n] || n.charAt(0).toUpperCase() + n.slice(1).replace(/_/g, ' ');
+  }
+  function setVisible(name, on) {
+    if (meshes[name]) meshes[name].visible = on;
+    if (rows[name]) rows[name].classList.toggle('off', !on);
+  }
+
+  function buildList() {
+    const groupsEl = document.getElementById('groups');
+    const order = ['Wires', 'ESP32-S3', 'Breadboard', 'DHT22', 'Soil moisture', 'pH', 'Sensors', 'Power'];
+    for (const g of order) {
+      // Each wire's connectors are separate meshes (ends_*, endpins_*); list only the wire itself
+      const items = parts.filter((p) => p.group === g && !/^end(s|pins)_/.test(p.name));
+      if (!items.length) continue;
+      const box = document.createElement('div');
+      box.className = 'group';
+      const h = document.createElement('h3');
+      h.textContent = g;
+      const t = document.createElement('button');
+      t.type = 'button';
+      t.textContent = 'hide';
+      t.addEventListener('click', () => {
+        const on = t.textContent === 'show';
+        items.forEach((p) => setVisible(p.name, on));
+        t.textContent = on ? 'hide' : 'show';
+        if (g === 'Breadboard') document.getElementById('b-bb').setAttribute('aria-pressed', String(on));
+      });
+      h.appendChild(t);
+      box.appendChild(h);
+      for (const p of items) {
+        const r = document.createElement('button');
+        r.type = 'button';
+        r.className = 'partrow';
+        r.innerHTML = '<span class="swatch"></span><span></span>';
+        r.firstChild.style.background = p.color;
+        r.lastChild.textContent = pretty(p.name);
+        r.addEventListener('click', () => select(p.name));
+        rows[p.name] = r;
+        box.appendChild(r);
+      }
+      groupsEl.appendChild(box);
+    }
+  }
+
+  const loader = new THREE.STLLoader();
+  function decode(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+  // Published page serves models.json beside it; a local checkout keeps it in out/viewer/
+  const getModels = () => fetch('models.json').then((r) => (r.ok ? r : fetch('out/wiring/models.json')))
+    .then((r) => { if (!r.ok) throw new Error('models.json not found'); return r.json(); });
+  getModels().then((list) => {
+    parts.push(...list);
+    buildList();
+    for (const p of list) {
+      const geo = loader.parse(decode(p.stl_base64));
+      delete p.stl_base64;
+      const mat = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.62, metalness: /metal|pins|bnc|plug$|usb_a/.test(p.name) ? 0.55 : 0.05, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.userData.name = p.name;
+      meshes[p.name] = mesh;
+      model.add(mesh);
+    }
+  }).then(() => {
+    document.getElementById('loading').hidden = true;
+    applyMaterials();
+  }).catch(() => {
+    document.getElementById('loading').textContent = 'The model files could not be loaded. If you opened this from a local copy, run cad/wiring_bench.py and then cad/pack_viewer.py --set wiring first.';
+  });
+
+  // Click to select (ignore drags)
+  const ray = new THREE.Raycaster();
+  let down = null;
+  canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+    const rect = canvas.getBoundingClientRect();
+    const v = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    ray.setFromCamera(v, camera);
+    const hits = ray.intersectObjects(Object.values(meshes).filter((m) => m.visible && m.material.opacity > 0.3));
+    select(hits.length ? hits[0].object.userData.name : null);
+  });
+
+  function toggle(id, key, after) {
+    const b = document.getElementById(id);
+    b.addEventListener('click', () => {
+      state[key] = !state[key];
+      b.setAttribute('aria-pressed', String(state[key]));
+      if (after) after(state[key]);
+      applyMaterials();
+    });
+  }
+  toggle('b-xray', 'xray');
+  document.getElementById('b-bb').addEventListener('click', (e) => {
+    const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+    e.currentTarget.setAttribute('aria-pressed', String(on));
+    parts.filter((p) => p.group === 'Breadboard').forEach((p) => setVisible(p.name, on));
+  });
+  document.getElementById('b-top').addEventListener('click', () => fly(TOP));
+  document.getElementById('b-case').addEventListener('click', () => fly(CASE));
+  document.getElementById('b-reset').addEventListener('click', () => fly(HOME));
+
+  (function loop() {
+    if (stage.clientWidth && Math.abs(canvas.clientWidth * renderer.getPixelRatio() - canvas.width) > 1) resize();
+    controls.update();
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  })();
+})();
+</script>

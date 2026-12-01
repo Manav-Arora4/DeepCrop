@@ -6,6 +6,7 @@ import SensorsPage from './pages/SensorsPage'
 import CVPage from './pages/CVPage'
 import RecommendationsPage from './pages/RecommendationsPage'
 import CropsPage from './pages/CropsPage'
+import HardwarePage from './pages/HardwarePage'
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
         <Route path="cv" element={<CVPage />} />
         <Route path="recommendations" element={<RecommendationsPage />} />
         <Route path="crops" element={<CropsPage />} />
+        <Route path="hardware" element={<HardwarePage />} />
       </Route>
     </Routes>
   )
