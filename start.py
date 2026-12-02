@@ -6,7 +6,7 @@ Start the whole DeepCrop stack and open the dashboard.
 
 Starts, in order (anything already running is left alone):
   1. Docker Desktop, then the Postgres container
-  2. Ollama (the advisor's language model)
+  2. Ollama (the advisor's language model), skipped when LLM_PROVIDER=groq
   3. Backend  (FastAPI, http://localhost:8000)
   4. Frontend (Vite, http://localhost:5173)
 
@@ -122,10 +122,7 @@ def start_ollama():
     if not any(n == model or n.startswith(model + ":") for n in names):
         say(f"WARNING: model '{model}' isn't pulled. Run: ollama pull {model}")
     say(f"Ollama is running ({model}).")
-    if read_env("LLM_PROVIDER", "ollama") == "groq":
-        say("LLM_PROVIDER=groq: Ollama stays as the offline fallback; the model loads only if it's needed.")
-    else:
-        warm_up_model(model)
+    warm_up_model(model)
 
 
 def warm_up_model(model):
@@ -207,7 +204,12 @@ def main():
     pids = json.loads(PIDS.read_text()) if PIDS.exists() else {}
 
     start_docker_and_postgres()
-    start_ollama()
+    # With Groq the LLM runs in the cloud, so Ollama isn't started (and can't block startup).
+    # The Ollama fallback still kicks in if you happen to have Ollama running yourself.
+    if read_env("LLM_PROVIDER", "ollama") == "groq":
+        say("LLM_PROVIDER=groq: skipping Ollama (the language model runs on Groq).")
+    else:
+        start_ollama()
     start_backend(pids)
     start_frontend(pids)
 
