@@ -9,6 +9,7 @@ import ModelStatusBadge from '../components/badges/ModelStatusBadge'
 import ConfidenceGauge from '../components/ConfidenceGauge'
 import PageHeader from '../components/PageHeader'
 import { CROP_ID, PLANT_ID } from '../components/Layout'
+import { isNative, pickNativePhoto } from '../api/nativeCamera'
 
 const ACCEPT = 'image/jpeg,image/png,image/webp'
 
@@ -77,6 +78,17 @@ export default function CVPage() {
             )}
           </button>
           <input ref={inputRef} type="file" accept={ACCEPT} className="hidden" onChange={(e) => choose(e.target.files?.[0])} />
+
+          {isNative() && (
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className="btn-primary" onClick={async () => choose(await pickNativePhoto('camera'))}>
+                Take photo
+              </button>
+              <button type="button" className="btn-primary" onClick={async () => choose(await pickNativePhoto('gallery'))}>
+                From gallery
+              </button>
+            </div>
+          )}
 
           <button type="button" className="btn-primary" onClick={() => file && predict.mutate(file)} disabled={!file || predict.isPending}>
             {predict.isPending ? 'Diagnosing…' : 'Diagnose leaf'}

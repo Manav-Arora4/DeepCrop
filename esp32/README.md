@@ -73,3 +73,7 @@ Set `CALIBRATION_MODE false` and reflash for normal operation.
    - PSRAM: **OPI PSRAM**
    - USB CDC On Boot: **Enabled** (needed for Serial output over the native USB port)
 6. Connect the USB-C port labelled **USB** or **COM**, select its port, and upload. If upload fails, hold **BOOT**, tap **RST**, then release **BOOT** and retry.
+
+## Hosted backend (Android app)
+For a cloud backend set `API_BASE_URL` to the `https://` address and `DEVICE_API_KEY` in `config.h`; see
+`docs/android.md`. Plain `http://` LAN URLs still work with the key left empty.

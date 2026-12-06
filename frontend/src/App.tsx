@@ -1,6 +1,7 @@
 import React from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import Layout from './components/Layout'
+import AccessKeyGate from './components/AccessKeyGate'
 import DashboardPage from './pages/DashboardPage'
 import SensorsPage from './pages/SensorsPage'
 import CVPage from './pages/CVPage'
@@ -10,6 +11,8 @@ import HardwarePage from './pages/HardwarePage'
 
 export default function App() {
   return (
+    <>
+    <AccessKeyGate />
     <Routes>
       <Route path="/" element={<Layout />}>
         <Route index element={<Navigate to="/dashboard" replace />} />
@@ -21,5 +24,6 @@ export default function App() {
         <Route path="hardware" element={<HardwarePage />} />
       </Route>
     </Routes>
+    </>
   )
 }

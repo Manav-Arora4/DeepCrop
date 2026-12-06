@@ -1,6 +1,7 @@
 from pathlib import Path
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
+from backend.api.deps import require_app_key, require_device_key
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -105,14 +106,15 @@ app.add_middleware(
 )
 
 # Include Routers
-app.include_router(crops.router)
-app.include_router(plants.router)
-app.include_router(devices.router)
-app.include_router(sensors.router)
-app.include_router(cv.router)
-app.include_router(disease_risk.router)
-app.include_router(rag.router)
-app.include_router(recommendations.router)
+app_auth = [Depends(require_app_key)]
+app.include_router(crops.router, dependencies=app_auth)
+app.include_router(plants.router, dependencies=app_auth)
+app.include_router(devices.router, dependencies=[Depends(require_device_key)])
+app.include_router(sensors.router)  # per-route: ingest takes the device key, the rest the app key
+app.include_router(cv.router, dependencies=app_auth)
+app.include_router(disease_risk.router, dependencies=app_auth)
+app.include_router(rag.router, dependencies=app_auth)
+app.include_router(recommendations.router, dependencies=app_auth)
 
 
 @app.get("/health", tags=["System"])

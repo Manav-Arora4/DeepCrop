@@ -2,16 +2,17 @@ import React from 'react'
 import { Outlet, NavLink } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
+import { Cpu, Gauge, Leaf, Lightbulb, ScanLine, Sprout } from 'lucide-react'
 import { apiClient } from '../api/client'
 import { FeedProvider, FeedToggle } from './FeedMode'
 
 const navItems = [
-  { to: '/dashboard', label: 'Overview' },
-  { to: '/sensors', label: 'Sensors' },
-  { to: '/cv', label: 'Leaf scan' },
-  { to: '/recommendations', label: 'Advisor' },
-  { to: '/crops', label: 'Crops' },
-  { to: '/hardware', label: 'Hardware' },
+  { to: '/dashboard', label: 'Overview', icon: Gauge },
+  { to: '/sensors', label: 'Sensors', icon: Sprout },
+  { to: '/cv', label: 'Leaf scan', icon: ScanLine },
+  { to: '/recommendations', label: 'Advisor', icon: Lightbulb },
+  { to: '/crops', label: 'Crops', icon: Leaf },
+  { to: '/hardware', label: 'Hardware', icon: Cpu },
 ]
 
 export const PLANT_ID = 'plant_01'
@@ -52,14 +53,14 @@ export default function Layout() {
   return (
     <FeedProvider>
     <div className="min-h-screen bg-canvas">
-      <header className="sticky top-0 z-20 bg-canvas/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-20 bg-canvas/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
         <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-4">
             <Wordmark />
             <FeedToggle />
           </div>
 
-          <nav aria-label="Main" className="order-3 w-full overflow-x-auto [mask-image:linear-gradient(to_right,black_92%,transparent)] sm:[mask-image:none] md:order-none md:w-auto">
+          <nav aria-label="Main" className="hidden md:block">
             <ul className="flex w-max gap-1 rounded-full bg-shell p-1">
               {navItems.map(({ to, label }) => (
                 <li key={to}>
@@ -88,9 +89,32 @@ export default function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1520px] px-4 pb-10 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-[1520px] px-4 pb-24 sm:px-6 md:pb-10 lg:px-8">
         <Outlet />
       </main>
+
+      {/* Phone navigation: bottom tab bar, clear of the system gesture area */}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 backdrop-blur-sm md:hidden"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
+        <ul className="grid grid-cols-6">
+          {navItems.map(({ to, label, icon: Icon }) => (
+            <li key={to}>
+              <NavLink
+                to={to}
+                className={({ isActive }) =>
+                  clsx('flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium', isActive ? 'text-ink' : 'text-faint')
+                }
+              >
+                <Icon size={20} aria-hidden="true" />
+                {label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
     </FeedProvider>
   )

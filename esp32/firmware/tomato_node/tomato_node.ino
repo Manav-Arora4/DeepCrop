@@ -23,9 +23,15 @@
 
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <WiFiClientSecure.h>
 #include <DHT.h>
 #include <ArduinoJson.h>
 #include "config.h"
+
+// Optional in config.h (older copies lack it): key for a hosted backend that requires X-API-Key.
+#ifndef DEVICE_API_KEY
+#define DEVICE_API_KEY ""
+#endif
 
 #define DHTPIN 4               // Digital
 #define DHTTYPE DHT22
@@ -120,8 +126,15 @@ void loop() {
 
   HTTPClient http;
   String endpoint = String(API_BASE_URL) + "/sensors/reading";
-  http.begin(endpoint);
+  WiFiClientSecure tls;  // only used for https:// backends (hosted); plain http:// uses the default client
+  if (endpoint.startsWith("https://")) {
+    tls.setInsecure();  // encrypts, but does NOT verify the server certificate: fine for a demo, not for production
+    http.begin(tls, endpoint);
+  } else {
+    http.begin(endpoint);
+  }
   http.addHeader("Content-Type", "application/json");
+  if (strlen(DEVICE_API_KEY) > 0) http.addHeader("X-API-Key", DEVICE_API_KEY);
 
   JsonDocument doc;
   doc["device_id"] = DEVICE_ID;

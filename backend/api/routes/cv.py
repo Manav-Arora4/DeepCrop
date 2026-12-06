@@ -1,3 +1,4 @@
+import secrets
 import time
 from pathlib import Path
 from typing import List, Optional
@@ -43,7 +44,8 @@ async def predict_disease_image(
     upload_dir.mkdir(parents=True, exist_ok=True)
 
     timestamp_str = int(time.time())
-    safe_name = f"{timestamp_str}_{file.filename.replace(' ', '_')}"
+    ext = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}[file.content_type]
+    safe_name = f"{timestamp_str}_{secrets.token_hex(4)}{ext}"  # never trust the client's filename
     dest_path = upload_dir / safe_name
 
     image_bytes = await file.read()

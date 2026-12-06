@@ -8,16 +8,17 @@ from backend.schemas.sensor import (
     SimulationRequest,
     SensorHistoryResponse,
 )
-from backend.api.deps import get_session, get_crop_manager
+from backend.api.deps import get_session, get_crop_manager, require_app_key, require_device_key
 from backend.services.sensor_service import SensorService
 from backend.services.simulation_service import SimulationService
 from backend.services.crop_manager import CropManager
 from backend.core.config import get_settings
 
 router = APIRouter(prefix="/sensors", tags=["Sensors"])
+app_auth = [Depends(require_app_key)]
 
 
-@router.post("/reading", response_model=SensorReadingResponse)
+@router.post("/reading", response_model=SensorReadingResponse, dependencies=[Depends(require_device_key)])
 async def submit_sensor_reading(
     reading: SensorReadingCreate,
     db: AsyncSession = Depends(get_session),
@@ -34,7 +35,7 @@ async def submit_sensor_reading(
     return await service.ingest_reading(reading)
 
 
-@router.get("/latest", response_model=SensorReadingResponse)
+@router.get("/latest", response_model=SensorReadingResponse, dependencies=app_auth)
 async def get_latest_sensor_reading(
     plant_id: str = Query(..., description="ID of monitored plant"),
     crop_id: str = Query(..., description="ID of crop module"),
@@ -50,7 +51,7 @@ async def get_latest_sensor_reading(
     return reading
 
 
-@router.get("/history", response_model=SensorHistoryResponse)
+@router.get("/history", response_model=SensorHistoryResponse, dependencies=app_auth)
 async def get_sensor_history(
     plant_id: str = Query(..., description="ID of monitored plant"),
     crop_id: str = Query(..., description="ID of crop module"),
@@ -65,7 +66,7 @@ async def get_sensor_history(
     return SensorHistoryResponse(readings=readings, range=range, count=len(readings))
 
 
-@router.post("/simulate", response_model=List[SensorReadingResponse])
+@router.post("/simulate", response_model=List[SensorReadingResponse], dependencies=app_auth)
 async def simulate_sensor_stream(
     sim_req: SimulationRequest,
     db: AsyncSession = Depends(get_session),

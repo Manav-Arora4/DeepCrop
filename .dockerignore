@@ -1,0 +1,15 @@
+.git
+.venv
+.env
+.claude
+data
+cad
+frontend
+esp32
+docs
+logs
+uploads
+chroma_db
+**/__pycache__
+**/node_modules
+*.db

@@ -1,0 +1,30 @@
+# Hosted backend image (build context = repo root):  docker build -f Dockerfile.cloud -t deepcrop-api .
+# Needs ~2 GB RAM (torch + sentence-transformers). Model weights (*.pth, *.joblib) are git-ignored, so build
+# from a working tree that has them (e.g. `fly deploy` uploads the folder; a git-based host would not).
+FROM python:3.11-slim
+
+WORKDIR /app
+ENV PYTHONPATH=/app PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# CPU-only torch keeps the image ~2 GB smaller than the default CUDA wheel.
+RUN pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+
+COPY backend/pyproject.toml /tmp/pyproject.toml
+RUN python - <<'PY' > /tmp/req.txt
+import tomllib
+deps = tomllib.load(open("/tmp/pyproject.toml", "rb"))["project"]["dependencies"]
+print("\n".join(d for d in deps if not d.startswith(("torch", "torchvision"))))
+PY
+RUN pip install -r /tmp/req.txt
+
+COPY backend ./backend
+COPY ml ./ml
+COPY crops ./crops
+
+# Uploads and the vector store are disposable; they are rebuilt/recreated at start.
+RUN mkdir -p /app/uploads /app/chroma_db
+EXPOSE 8080
+CMD ["sh", "-c", "uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8080}"]

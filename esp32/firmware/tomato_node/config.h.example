@@ -6,7 +6,8 @@
 #define WIFI_PASSWORD "YOUR_WIFI_PASSWORD"
 
 // --- API Endpoint ---
-#define API_BASE_URL "http://192.168.1.100:8000"
+#define API_BASE_URL "http://192.168.1.100:8000"  // hosted: "https://your-backend.example.com"
+#define DEVICE_API_KEY ""  // hosted backend only: must match DEVICE_API_KEY on the server
 
 // --- Telemetry Parameters ---
 #define DEVICE_ID "esp32_001"

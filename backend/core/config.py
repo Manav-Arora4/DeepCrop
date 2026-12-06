@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: Union[List[str], str] = ["http://localhost:5173", "http://localhost:3000"]
     DEBUG: bool = True
 
+    # API keys (X-API-Key header). Empty = auth disabled, for local development.
+    APP_API_KEY: str = ""     # dashboard / Android app
+    DEVICE_API_KEY: str = ""  # ESP32 sensor ingest only
+
     @field_validator("ALLOWED_ORIGINS", mode="before")
     @classmethod
     def parse_allowed_origins(cls, v):
