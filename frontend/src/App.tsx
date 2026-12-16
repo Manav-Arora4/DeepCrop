@@ -1,6 +1,7 @@
 import React from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import Layout from './components/Layout'
+import { isNative } from './api/nativeCamera'
 import AccessKeyGate from './components/AccessKeyGate'
 import DashboardPage from './pages/DashboardPage'
 import SensorsPage from './pages/SensorsPage'
@@ -21,7 +22,7 @@ export default function App() {
         <Route path="cv" element={<CVPage />} />
         <Route path="recommendations" element={<RecommendationsPage />} />
         <Route path="crops" element={<CropsPage />} />
-        <Route path="hardware" element={<HardwarePage />} />
+        {!isNative() && <Route path="hardware" element={<HardwarePage />} />}
       </Route>
     </Routes>
     </>

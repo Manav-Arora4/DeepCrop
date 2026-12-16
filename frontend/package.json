@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "build:android": "tsc && vite build && cap sync android",
+    "build:android": "tsc && vite build && node -e \"require('fs').rmSync('dist/hardware',{recursive:true,force:true})\" && cap sync android",
     "preview": "vite preview"
   },
   "dependencies": {

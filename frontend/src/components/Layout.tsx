@@ -5,8 +5,9 @@ import clsx from 'clsx'
 import { Cpu, Gauge, Leaf, Lightbulb, ScanLine, Sprout } from 'lucide-react'
 import { apiClient } from '../api/client'
 import { FeedProvider, FeedToggle } from './FeedMode'
+import { isNative } from '../api/nativeCamera'
 
-const navItems = [
+const allNavItems = [
   { to: '/dashboard', label: 'Overview', icon: Gauge },
   { to: '/sensors', label: 'Sensors', icon: Sprout },
   { to: '/cv', label: 'Leaf scan', icon: ScanLine },
@@ -14,6 +15,9 @@ const navItems = [
   { to: '/crops', label: 'Crops', icon: Leaf },
   { to: '/hardware', label: 'Hardware', icon: Cpu },
 ]
+
+// The 3D hardware view is a desktop/demo page; the Android app leaves it out.
+const navItems = isNative() ? allNavItems.filter((n) => n.to !== '/hardware') : allNavItems
 
 export const PLANT_ID = 'plant_01'
 export const CROP_ID = 'tomato'
@@ -99,7 +103,7 @@ export default function Layout() {
         className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 backdrop-blur-sm md:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <ul className="grid grid-cols-6">
+        <ul className="grid" style={{ gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))` }}>
           {navItems.map(({ to, label, icon: Icon }) => (
             <li key={to}>
               <NavLink
