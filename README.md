@@ -94,6 +94,13 @@ ollama pull mistral
 
 ---
 
+## 📱 Android app
+
+Download the APK from the [latest release](https://github.com/Manav-Arora4/DeepCrop/releases/latest) and install it on your phone
+(allow "install unknown apps"). The published build is a **LAN test build**: it connects to a backend on a fixed
+local address, so it only works when the phone and the backend PC share a Wi-Fi network and that address still matches.
+To use your own backend, or a hosted one, rebuild it as described in [docs/android.md](docs/android.md).
+
 ## 📦 Project Structure
 
 ```
